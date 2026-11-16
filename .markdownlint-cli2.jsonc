@@ -1,0 +1,12 @@
+// markdownlint settings, used locally (npx markdownlint-cli2) and in CI.
+{
+  "config": {
+    "default": true,
+    // Prose is not hard-wrapped.
+    "MD013": false,
+    // Skills and examples repeat section names such as "Steps" under different parents.
+    "MD024": { "siblings_only": true }
+  },
+  "globs": ["**/*.md"],
+  "ignores": ["node_modules/**", ".venv/**"]
+}

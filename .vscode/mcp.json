@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "refora": {
+      "type": "http",
+      "url": "https://mcp.refora.ai/mcp"
+    }
+  }
+}

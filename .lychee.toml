@@ -1,0 +1,17 @@
+# Link check settings for CI (https://github.com/lycheeverse/lychee).
+
+max_retries = 3
+retry_wait_time = 5
+timeout = 30
+accept = ["200..=299"]
+
+exclude = [
+  # Invented domains in the examples (the .example name is reserved).
+  '^https?://([a-z0-9-]+\.)*example(/|$)',
+  # The MCP endpoint itself only answers MCP requests (POST).
+  '^https://mcp\.refora\.ai/mcp$',
+  # Sign-in walls that refuse automated requests.
+  '^https://(claude\.ai|chatgpt\.com)',
+  # Opens VS Code; checked by hand.
+  '^https://vscode\.dev/redirect',
+]
