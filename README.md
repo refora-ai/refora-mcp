@@ -29,7 +29,7 @@ Refora measures how often AI assistants mention a brand when buyers ask about it
 | "How do AI assistants describe us: positive, neutral or negative?" | Sentiment per model, with short excerpts |
 | "Is example.com ready for AI search?" | A 0–100 readiness score for any public page, with the issues to fix |
 
-The server has 15 read-only tools; see the [tool reference](docs/tools.md).
+The server has 20 read-only tools; see the [tool reference](docs/tools.md).
 
 ## Server details
 

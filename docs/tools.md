@@ -2,7 +2,7 @@
 
 # Tool reference
 
-The Refora MCP server at `https://mcp.refora.ai/mcp` has 15 tools. Every tool is read-only: nothing an assistant calls changes your Refora account.
+The Refora MCP server at `https://mcp.refora.ai/mcp` has 20 tools. Every tool is read-only: nothing an assistant calls changes your Refora account.
 
 This page is generated from the server's own `tools/list` response by [`scripts/gen_tools_doc.py`](../scripts/gen_tools_doc.py). The descriptions below are the ones your assistant reads.
 
@@ -20,10 +20,15 @@ This page is generated from the server's own `tools/list` response by [`scripts/
 | [`get_citation_sources`](#get_citation_sources) | The domains and pages AI models cite in answers to your prompts, filterable by model, page type and site owner. |
 | [`get_top_cited_urls_for_topic`](#get_top_cited_urls_for_topic) | The most-cited pages for one topic. |
 | [`get_top_cited_domains`](#get_top_cited_domains) | The most-cited domains across all workspaces in the organization. |
+| [`list_prompts`](#list_prompts) | Every prompt in a workspace with its results in one call, and whether you are winning, competitive or losing on it. |
 | [`get_prompt_performance`](#get_prompt_performance) | One prompt in depth: visibility over time, per-model results and cited sources. |
 | [`get_ai_answers`](#get_ai_answers) | The answers themselves, a page at a time, with the brands each mentions and the URLs it cites. |
 | [`get_sentiment_breakdown`](#get_sentiment_breakdown) | How AI models describe a brand, with short example excerpts. |
+| [`list_actions`](#list_actions) | Refora's recommended actions, ranked as on the Actions page, each with the evidence it rests on. |
+| [`get_action`](#get_action) | One recommended action in full: finding, steps, evidence, and its content brief or article draft. |
 | [`get_market_ai_presence`](#get_market_ai_presence) | A market snapshot from an external index of AI answers, for a workspace without its own tracking yet. |
+| [`get_seo_rankings`](#get_seo_rankings) | Where your site ranks in Google for its tracked keywords (SEO add-on). |
+| [`get_site_audit`](#get_site_audit) | The latest technical audit of your website, with the issues to fix (Web add-on). |
 | [`audit_page`](#audit_page) | A 0–100 AI-search readiness score for any public web page, with the issues to fix. |
 
 ## How the server describes itself
@@ -32,9 +37,13 @@ The server sends these instructions to every client when it connects:
 
 > Refora measures how visible a brand is in AI answers. For each workspace, Refora asks a fixed set of prompts (questions a buyer would ask) to several AI models — ChatGPT, Perplexity, Gemini, Claude, Mistral and Google AI Overviews — on a schedule, and records which brands each answer mentions and which sources it cites.
 >
-> Start with list_workspaces: every other tool except get_top_cited_domains and audit_page needs a workspace_id from it. The id is for your next call; talk to the user about workspaces by name. Prompts are named by their text, which is also what get_prompt_performance takes.
+> Start with list_workspaces: every other tool except get_top_cited_domains and audit_page needs a workspace_id from it. The id is for your next call; talk to the user about workspaces by name. It also lists each workspace's AI models, tracked competitors and topics. Prompts are named by their text, which is also what get_prompt_performance takes; list_prompts shows every prompt with its numbers in one call.
+>
+> The metric tools share four filters: model (one AI model or a list, e.g. ChatGPT against Google AI Overviews), topic, intent (buyer-journey stage) and branded ('exclude' leaves out prompts that name the own brand, like the dashboard's switch). Each response echoes them under filters.
 >
 > get_ai_answers returns the answers themselves — what each model said, with the brands it mentions and the URLs it cites — a page at a time. Use it to read or quote an answer; use the other tools for numbers.
+>
+> list_actions returns Refora's recommended actions — what to do to be named in more AI answers — ranked, as the app's Actions page shows them; get_action returns one in full, with its evidence, steps and its content brief or article when one has been made. Making a brief and marking an action done happen in the Refora app.
 >
 > audit_page checks one web page's readiness for AI search (crawler access, llms.txt, structured data and more) for any public site.
 >
@@ -44,7 +53,7 @@ The server sends these instructions to every client when it connects:
 >
 > - Visibility is the share of AI answers that mention a brand.
 > - null means there was nothing to measure in the window (no answers, or no brand configured). Never report it as 0%.
-> - The window defaults to the last 30 days. A change compares it with the window of the same length just before.
+> - The window defaults to the last 30 days, up to 365. A change compares it with the window of the same length just before.
 > - Every tool is read-only; nothing you call changes the account.
 
 ## Start here
@@ -57,7 +66,7 @@ List the workspaces in the connected Refora organization. Call this first: every
 
 Use this tool when the user asks about their workspaces, projects, or brands they're monitoring — phrases like 'what am I tracking', 'list my projects', 'show me my brands', or 'which workspaces do I have'.
 
-Returns: workspace ID, name, primary brand domain, active prompt count, creation date, website, data_source (own_tracking, market_data or none) and a one-line summary for each workspace.
+Returns: workspace ID, name, primary brand domain, active prompt count, creation date, website, data_source (own_tracking, market_data or none), the AI models it measures, its tracked competitors, its prompts' topics, the date of its newest AI answer, and a one-line summary for each workspace. The model keys, competitor names and topics are what the other tools' filters take.
 
 No parameters.
 
@@ -88,12 +97,18 @@ Do NOT use for trends over time (use get_visibility_trend) or competitors (use g
 
 Returns: visibility in percent (null means no answers to measure, not zero), the change in percentage points, one row per model with its visibility and number of answers, and a summary.
 
+Narrow it with model (e.g. only ChatGPT), topic, intent, or branded='exclude' to leave out prompts that name the brand — the same filters on every metric tool.
+
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | integer (≥ 1) | yes | — | The workspace's numeric id, as returned by list_workspaces. |
-| `days` | integer (1–90) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 90. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
+| `days` | integer (1–365) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 365. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
 | `start_date` | string | no | — | Optional explicit start of the window, as an ISO date (YYYY-MM-DD). A full ISO datetime is accepted and its date is used. Overrides days. |
 | `end_date` | string | no | — | Optional end of the window, as an ISO date (YYYY-MM-DD). Default today. Cannot be in the future. |
+| `model` | `"openai"` \| `"perplexity"` \| `"gemini"` \| `"anthropic"` \| `"mistral"` \| `"google-aio"`, or a list | no | — | Optional: count only answers from these AI models. One model, or a list such as ["openai", "google-aio"]. openai = ChatGPT, anthropic = Claude, mistral = Le Chat, google-aio = Google AI Overviews. Omit for every model. |
+| `topic` | string | no | — | Optional: count only the prompts with this topic — the workspace's own topic labels, as list_prompts and list_workspaces show them (e.g. 'läxhjälp'). Case does not matter. An unknown topic returns the topics that exist. Omit for every prompt. |
+| `intent` | `"PROBLEM_AWARENESS"` \| `"SOLUTION_COMPARISON"` \| `"COMPETITOR_COMPARISON"` \| `"EVALUATION"` \| `"CATEGORY_DEEP_DIVE"` \| `"HOW_TO"` | no | — | Optional: count only the prompts at this buyer-journey stage: PROBLEM_AWARENESS, SOLUTION_COMPARISON, COMPETITOR_COMPARISON, EVALUATION, CATEGORY_DEEP_DIVE or HOW_TO. Omit for every prompt. |
+| `branded` | `"include"` \| `"exclude"` \| `"only"` | no | `"include"` | Prompts that name the workspace's own brand (e.g. 'is Acme good?') inflate its numbers. 'exclude' leaves them out — the dashboard's 'without brand queries' switch — 'only' keeps just them. Default 'include', everything. |
 
 **Example question:** “How visible is our brand in AI answers right now, and which model mentions us least?”
 
@@ -101,20 +116,26 @@ Returns: visibility in percent (null means no answers to measure, not zero), the
 
 **Visibility trend** · read-only
 
-Visibility over time for the workspace's own brand.
+Visibility over time: the workspace's own brand by default, or any brand, side by side with up to five others.
 
-Use this tool when the user asks about changes over time — phrases like 'how has it changed', 'trending', 'are we improving', 'show the trend', or 'over the last month'.
-Do NOT use for the current snapshot (use get_visibility_score) or competitors (use get_competitor_comparison).
+Use this tool when the user asks about changes over time — phrases like 'how has it changed', 'trending', 'are we improving', 'show the trend', 'over the last month', or 'are we catching up with X'.
+Do NOT use for the current snapshot (use get_visibility_score) or a ranking (use get_competitor_comparison).
 
-Returns one data point per period and a trend summary. A period with no AI answers has a null visibility, not 0. Max 90 days.
+Returns one data point per period and a trend summary; with compare_to, one series per compared brand over the same periods. A period with no AI answers has a null visibility, not 0. Max 365 days. Takes the model, topic, intent and branded filters of every metric tool.
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | integer (≥ 1) | yes | — | The workspace's numeric id, as returned by list_workspaces. |
-| `days` | integer (1–90) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 90. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
+| `days` | integer (1–365) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 365. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
 | `start_date` | string | no | — | Optional explicit start of the window, as an ISO date (YYYY-MM-DD). A full ISO datetime is accepted and its date is used. Overrides days. |
 | `end_date` | string | no | — | Optional end of the window, as an ISO date (YYYY-MM-DD). Default today. Cannot be in the future. |
 | `resolution` | `"day"` \| `"week"` \| `"month"` | no | `"week"` | Length of each period. Default 'week': prompts run on a schedule, so 'day' leaves empty periods. |
+| `brand_name` | string | no | — | Optional: the brand to trend, e.g. a competitor. Omit for the workspace's own brand. |
+| `compare_to` | list of string | no | — | Optional: up to five more brands, each returned as its own series over the same periods, e.g. ["Framer", "Webflow"]. |
+| `model` | `"openai"` \| `"perplexity"` \| `"gemini"` \| `"anthropic"` \| `"mistral"` \| `"google-aio"`, or a list | no | — | Optional: count only answers from these AI models. One model, or a list such as ["openai", "google-aio"]. openai = ChatGPT, anthropic = Claude, mistral = Le Chat, google-aio = Google AI Overviews. Omit for every model. |
+| `topic` | string | no | — | Optional: count only the prompts with this topic — the workspace's own topic labels, as list_prompts and list_workspaces show them (e.g. 'läxhjälp'). Case does not matter. An unknown topic returns the topics that exist. Omit for every prompt. |
+| `intent` | `"PROBLEM_AWARENESS"` \| `"SOLUTION_COMPARISON"` \| `"COMPETITOR_COMPARISON"` \| `"EVALUATION"` \| `"CATEGORY_DEEP_DIVE"` \| `"HOW_TO"` | no | — | Optional: count only the prompts at this buyer-journey stage: PROBLEM_AWARENESS, SOLUTION_COMPARISON, COMPETITOR_COMPARISON, EVALUATION, CATEGORY_DEEP_DIVE or HOW_TO. Omit for every prompt. |
+| `branded` | `"include"` \| `"exclude"` \| `"only"` | no | `"include"` | Prompts that name the workspace's own brand (e.g. 'is Acme good?') inflate its numbers. 'exclude' leaves them out — the dashboard's 'without brand queries' switch — 'only' keeps just them. Default 'include', everything. |
 
 **Example question:** “How has our AI visibility changed over the last 30 days?”
 
@@ -127,15 +148,19 @@ The workspace's own brand's share of ALL brand mentions in AI answers, and which
 Use this tool when the user asks who the AI talks about — phrases like 'share of voice', 'who gets mentioned most', 'which brands does AI recommend in our space', or 'who else shows up'.
 Do NOT use to rank against the competitors the user tracks (use get_competitor_comparison, which measures the share of answers that mention each tracked brand).
 
-Returns: own share in percent, own rank, and the top brands with their shares.
+Returns: own share in percent, own rank, and the top brands with their shares. Takes the model, topic, intent and branded filters of every metric tool.
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | integer (≥ 1) | yes | — | The workspace's numeric id, as returned by list_workspaces. |
-| `days` | integer (1–90) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 90. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
+| `days` | integer (1–365) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 365. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
 | `start_date` | string | no | — | Optional explicit start of the window, as an ISO date (YYYY-MM-DD). A full ISO datetime is accepted and its date is used. Overrides days. |
 | `end_date` | string | no | — | Optional end of the window, as an ISO date (YYYY-MM-DD). Default today. Cannot be in the future. |
-| `competitor_limit` | integer (1–20) | no | `5` | How many other brands to list. Default 5, max 20. |
+| `competitor_limit` | integer (1–50) | no | `5` | How many other brands to list. Default 5, max 50. |
+| `model` | `"openai"` \| `"perplexity"` \| `"gemini"` \| `"anthropic"` \| `"mistral"` \| `"google-aio"`, or a list | no | — | Optional: count only answers from these AI models. One model, or a list such as ["openai", "google-aio"]. openai = ChatGPT, anthropic = Claude, mistral = Le Chat, google-aio = Google AI Overviews. Omit for every model. |
+| `topic` | string | no | — | Optional: count only the prompts with this topic — the workspace's own topic labels, as list_prompts and list_workspaces show them (e.g. 'läxhjälp'). Case does not matter. An unknown topic returns the topics that exist. Omit for every prompt. |
+| `intent` | `"PROBLEM_AWARENESS"` \| `"SOLUTION_COMPARISON"` \| `"COMPETITOR_COMPARISON"` \| `"EVALUATION"` \| `"CATEGORY_DEEP_DIVE"` \| `"HOW_TO"` | no | — | Optional: count only the prompts at this buyer-journey stage: PROBLEM_AWARENESS, SOLUTION_COMPARISON, COMPETITOR_COMPARISON, EVALUATION, CATEGORY_DEEP_DIVE or HOW_TO. Omit for every prompt. |
+| `branded` | `"include"` \| `"exclude"` \| `"only"` | no | `"include"` | Prompts that name the workspace's own brand (e.g. 'is Acme good?') inflate its numbers. 'exclude' leaves them out — the dashboard's 'without brand queries' switch — 'only' keeps just them. Default 'include', everything. |
 
 **Example question:** “Which brands does AI mention most when people ask about our category?”
 
@@ -150,15 +175,19 @@ Rank the workspace's own brand against the competitors the user tracks, by visib
 Use this tool when the user asks about competitive position — phrases like 'how do we compare', 'who's winning', 'where do we rank', or 'vs competitors'.
 Do NOT use for the own score alone (use get_visibility_score), trends (use get_visibility_trend), or every brand the AI mentions, tracked or not (use get_share_of_voice).
 
-Returns: tracked brands ranked by visibility, the own brand among them. Brands with nothing to measure get no rank. To see WHY a competitor leads, follow up with get_competitor_visibility_gap.
+Returns: tracked brands ranked by visibility, the own brand among them. Brands with nothing to measure get no rank. To see WHY a competitor leads, follow up with get_competitor_visibility_gap. With model, the ranking is for those AI models only (e.g. who wins in ChatGPT); it also takes the topic, intent and branded filters.
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | integer (≥ 1) | yes | — | The workspace's numeric id, as returned by list_workspaces. |
-| `competitor_limit` | integer (1–20) | no | `5` | How many competitors to list. Default 5, max 20. |
-| `days` | integer (1–90) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 90. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
+| `competitor_limit` | integer (1–50) | no | `5` | How many competitors to list. Default 5, max 50. |
+| `days` | integer (1–365) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 365. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
 | `start_date` | string | no | — | Optional explicit start of the window, as an ISO date (YYYY-MM-DD). A full ISO datetime is accepted and its date is used. Overrides days. |
 | `end_date` | string | no | — | Optional end of the window, as an ISO date (YYYY-MM-DD). Default today. Cannot be in the future. |
+| `model` | `"openai"` \| `"perplexity"` \| `"gemini"` \| `"anthropic"` \| `"mistral"` \| `"google-aio"`, or a list | no | — | Optional: count only answers from these AI models. One model, or a list such as ["openai", "google-aio"]. openai = ChatGPT, anthropic = Claude, mistral = Le Chat, google-aio = Google AI Overviews. Omit for every model. |
+| `topic` | string | no | — | Optional: count only the prompts with this topic — the workspace's own topic labels, as list_prompts and list_workspaces show them (e.g. 'läxhjälp'). Case does not matter. An unknown topic returns the topics that exist. Omit for every prompt. |
+| `intent` | `"PROBLEM_AWARENESS"` \| `"SOLUTION_COMPARISON"` \| `"COMPETITOR_COMPARISON"` \| `"EVALUATION"` \| `"CATEGORY_DEEP_DIVE"` \| `"HOW_TO"` | no | — | Optional: count only the prompts at this buyer-journey stage: PROBLEM_AWARENESS, SOLUTION_COMPARISON, COMPETITOR_COMPARISON, EVALUATION, CATEGORY_DEEP_DIVE or HOW_TO. Omit for every prompt. |
+| `branded` | `"include"` \| `"exclude"` \| `"only"` | no | `"include"` | Prompts that name the workspace's own brand (e.g. 'is Acme good?') inflate its numbers. 'exclude' leaves them out — the dashboard's 'without brand queries' switch — 'only' keeps just them. Default 'include', everything. |
 
 **Example question:** “How do we rank against the competitors we track?”
 
@@ -170,7 +199,7 @@ The prompts where one tracked competitor is mentioned in AI answers more often t
 
 Use this tool as a follow-up to get_competitor_comparison when the user wants to understand WHY a competitor is winning — phrases like 'why is X beating us', 'where are we losing to X', 'what sources does AI cite for X', or 'how do we beat X'.
 
-Returns: prompts where the competitor leads by at least min_gap_percent percentage points, each with the gap, the AI models that favor the competitor, and the URLs AI cites in those answers (the brand's own pages left out). Use this data for content briefs.
+Returns: prompts where the competitor leads by at least min_gap_percent percentage points, each with the gap, the AI models that favor the competitor, and the URLs AI cites in those answers (the brand's own pages left out). Use this data for content briefs. Takes the model, topic, intent and branded filters of every metric tool.
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
@@ -178,9 +207,13 @@ Returns: prompts where the competitor leads by at least min_gap_percent percenta
 | `competitor_name` | string | yes | — | A tracked competitor's name, as get_competitor_comparison lists it. Case does not matter. |
 | `prompt_limit` | integer (1–50) | no | `10` | How many prompts to return. Default 10, max 50. |
 | `min_gap_percent` | number (0–100) | no | `5.0` | Smallest lead to report, in percentage points (0-100). Default 5, meaning the competitor appears in at least 5 points more of the answers. |
-| `days` | integer (1–90) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 90. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
+| `days` | integer (1–365) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 365. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
 | `start_date` | string | no | — | Optional explicit start of the window, as an ISO date (YYYY-MM-DD). A full ISO datetime is accepted and its date is used. Overrides days. |
 | `end_date` | string | no | — | Optional end of the window, as an ISO date (YYYY-MM-DD). Default today. Cannot be in the future. |
+| `model` | `"openai"` \| `"perplexity"` \| `"gemini"` \| `"anthropic"` \| `"mistral"` \| `"google-aio"`, or a list | no | — | Optional: count only answers from these AI models. One model, or a list such as ["openai", "google-aio"]. openai = ChatGPT, anthropic = Claude, mistral = Le Chat, google-aio = Google AI Overviews. Omit for every model. |
+| `topic` | string | no | — | Optional: count only the prompts with this topic — the workspace's own topic labels, as list_prompts and list_workspaces show them (e.g. 'läxhjälp'). Case does not matter. An unknown topic returns the topics that exist. Omit for every prompt. |
+| `intent` | `"PROBLEM_AWARENESS"` \| `"SOLUTION_COMPARISON"` \| `"COMPETITOR_COMPARISON"` \| `"EVALUATION"` \| `"CATEGORY_DEEP_DIVE"` \| `"HOW_TO"` | no | — | Optional: count only the prompts at this buyer-journey stage: PROBLEM_AWARENESS, SOLUTION_COMPARISON, COMPETITOR_COMPARISON, EVALUATION, CATEGORY_DEEP_DIVE or HOW_TO. Omit for every prompt. |
+| `branded` | `"include"` \| `"exclude"` \| `"only"` | no | `"include"` | Prompts that name the workspace's own brand (e.g. 'is Acme good?') inflate its numbers. 'exclude' leaves them out — the dashboard's 'without brand queries' switch — 'only' keeps just them. Default 'include', everything. |
 
 **Example question:** “On which questions does our biggest competitor beat us, and which sources does AI cite there?”
 
@@ -196,7 +229,7 @@ Use this tool when the user asks which websites or sources AI references — phr
 
 With brand_name, only answers that mention that brand count. Without it, every answer in the workspace counts.
 
-model, page_type, owner and last_runs narrow what counts, in one call: e.g. model=["openai", "google-aio"], page_type=["comparison", "listicle"], owner="competitor" and last_runs=3 for the competitor comparison and best-of pages ChatGPT and Google AI Overviews cited in the last 3 runs. Every URL carries its page_type and citations_by_model, and per_model gives each model's runs and citations, so a count reads as 'N citations in M runs'. A URL is a page: tracking tags (utm_*) and #fragments are dropped, so a page two models cite is one row.
+model, page_type, owner and last_runs narrow what counts, in one call: e.g. model=["openai", "google-aio"], page_type=["comparison", "listicle"], owner="competitor" and last_runs=3 for the competitor comparison and best-of pages ChatGPT and Google AI Overviews cited in the last 3 runs. Every URL carries its page_type and citations_by_model, and per_model gives each model's runs and citations, so a count reads as 'N citations in M runs'. A URL is a page: tracking tags (utm_*) and #fragments are dropped, so a page two models cite is one row. A google.com/searchviewer URL is not a web page but Google's own listing of a business (a Google Business Profile) that AI Overviews cite: it carries business_profile with the business's name and the tracked brand it is, so name the business, not the link.
 
 For one topic, use get_top_cited_urls_for_topic. Across every workspace in the organization, use get_top_cited_domains.
 
@@ -210,7 +243,7 @@ For one topic, use get_top_cited_urls_for_topic. Across every workspace in the o
 | `page_type` | `"homepage"` \| `"product_page"` \| `"category_page"` \| `"article"` \| `"how_to_guide"` \| `"listicle"` \| `"comparison"` \| `"other"`, or a list | no | — | Optional: count only cited pages of this type, or a list of types. comparison = comparison and 'X vs Y' pages, listicle = best-of and top-X lists, plus article, how_to_guide, product_page, category_page, homepage, other. There is no review type: ask for comparison and listicle for review-style pages. A page not classified yet (page_type null) never matches. Omit for every page. |
 | `owner` | `"own"` \| `"competitor"` \| `"other"`, or a list | no | — | Optional: count only pages on these sites. own = the workspace's own site, competitor = a tracked competitor's site, other = everyone else (media, forums, comparison sites). One value or a list. Omit for every site. |
 | `last_runs` | integer (1–50) | no | — | Optional: count only the newest N runs of each prompt on each model inside the window, e.g. 3 for 'the last 3 runs'. A prompt with fewer runs in the window counts the ones it has; widen days to reach older runs. per_model says how many runs were counted. Omit to count every run in the window. |
-| `days` | integer (1–90) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 90. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
+| `days` | integer (1–365) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 365. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
 | `start_date` | string | no | — | Optional explicit start of the window, as an ISO date (YYYY-MM-DD). A full ISO datetime is accepted and its date is used. Overrides days. |
 | `end_date` | string | no | — | Optional end of the window, as an ISO date (YYYY-MM-DD). Default today. Cannot be in the future. |
 
@@ -224,20 +257,20 @@ The URLs that AI models cite most for the workspace's prompts in one topic. Use 
 
 Use when the user asks about sources for a topic — phrases like 'what does AI cite for X topic', 'sources on X', 'content research for X', or 'authority sources for X'.
 
-Topics are the workspace's own; most are one of PROBLEM_AWARENESS, SOLUTION_COMPARISON, COMPETITOR_COMPARISON, EVALUATION, CATEGORY_DEEP_DIVE, HOW_TO. If the topic is not found, the response lists the topics that exist.
+Topics are the workspace's own labels on its prompts, as list_workspaces and list_prompts show them. A buyer-journey intent (PROBLEM_AWARENESS, SOLUTION_COMPARISON, COMPETITOR_COMPARISON, EVALUATION, CATEGORY_DEEP_DIVE, HOW_TO) works too. If neither matches, the response lists the topics and intents that exist.
 
-model, page_type, owner and last_runs narrow what counts, in one call: e.g. model=["openai", "google-aio"], page_type=["comparison", "listicle"], owner="competitor" and last_runs=3 for the competitor comparison and best-of pages ChatGPT and Google AI Overviews cited in the last 3 runs. Every URL carries its page_type and citations_by_model, and per_model gives each model's runs and citations, so a count reads as 'N citations in M runs'. A URL is a page: tracking tags (utm_*) and #fragments are dropped, so a page two models cite is one row.
+model, page_type, owner and last_runs narrow what counts, in one call: e.g. model=["openai", "google-aio"], page_type=["comparison", "listicle"], owner="competitor" and last_runs=3 for the competitor comparison and best-of pages ChatGPT and Google AI Overviews cited in the last 3 runs. Every URL carries its page_type and citations_by_model, and per_model gives each model's runs and citations, so a count reads as 'N citations in M runs'. A URL is a page: tracking tags (utm_*) and #fragments are dropped, so a page two models cite is one row. A google.com/searchviewer URL is not a web page but Google's own listing of a business (a Google Business Profile) that AI Overviews cite: it carries business_profile with the business's name and the tracked brand it is, so name the business, not the link.
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | integer (≥ 1) | yes | — | The workspace's numeric id, as returned by list_workspaces. |
-| `topic` | string | yes | — | The topic, e.g. EVALUATION. Case does not matter. An unknown topic returns the list of topics that exist. |
+| `topic` | string | yes | — | The topic, e.g. 'pricing', or an intent such as EVALUATION. Case does not matter. An unknown one returns the topics and intents that exist. |
 | `url_limit` | integer (1–50) | no | `15` | How many URLs to list. Default 15, max 50. |
 | `model` | `"openai"` \| `"perplexity"` \| `"gemini"` \| `"anthropic"` \| `"mistral"` \| `"google-aio"`, or a list | no | — | Optional: count only citations in these AI models' answers. One model, or a list such as ["openai", "google-aio"] to compare ChatGPT with Google AI Overviews. openai = ChatGPT, anthropic = Claude, mistral = Le Chat, google-aio = Google AI Overviews. Omit for every model. Each URL's count per model is returned either way. |
 | `page_type` | `"homepage"` \| `"product_page"` \| `"category_page"` \| `"article"` \| `"how_to_guide"` \| `"listicle"` \| `"comparison"` \| `"other"`, or a list | no | — | Optional: count only cited pages of this type, or a list of types. comparison = comparison and 'X vs Y' pages, listicle = best-of and top-X lists, plus article, how_to_guide, product_page, category_page, homepage, other. There is no review type: ask for comparison and listicle for review-style pages. A page not classified yet (page_type null) never matches. Omit for every page. |
 | `owner` | `"own"` \| `"competitor"` \| `"other"`, or a list | no | — | Optional: count only pages on these sites. own = the workspace's own site, competitor = a tracked competitor's site, other = everyone else (media, forums, comparison sites). One value or a list. Omit for every site. |
 | `last_runs` | integer (1–50) | no | — | Optional: count only the newest N runs of each prompt on each model inside the window, e.g. 3 for 'the last 3 runs'. A prompt with fewer runs in the window counts the ones it has; widen days to reach older runs. per_model says how many runs were counted. Omit to count every run in the window. |
-| `days` | integer (1–90) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 90. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
+| `days` | integer (1–365) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 365. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
 | `start_date` | string | no | — | Optional explicit start of the window, as an ISO date (YYYY-MM-DD). A full ISO datetime is accepted and its date is used. Overrides days. |
 | `end_date` | string | no | — | Optional end of the window, as an ISO date (YYYY-MM-DD). Default today. Cannot be in the future. |
 
@@ -254,7 +287,7 @@ Use when the user wants org-level source analysis — phrases like 'across all w
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `domain_limit` | integer (1–50) | no | `15` | How many domains to list. Default 15, max 50. |
-| `days` | integer (1–90) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 90. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
+| `days` | integer (1–365) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 365. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
 | `start_date` | string | no | — | Optional explicit start of the window, as an ISO date (YYYY-MM-DD). A full ISO datetime is accepted and its date is used. Overrides days. |
 | `end_date` | string | no | — | Optional end of the window, as an ISO date (YYYY-MM-DD). Default today. Cannot be in the future. |
 
@@ -262,23 +295,52 @@ Use when the user wants org-level source analysis — phrases like 'across all w
 
 ## Prompts and answers
 
+### `list_prompts`
+
+**List prompts** · read-only
+
+Every prompt (question Refora asks the AI models) in a workspace and how it performs, in one call: its text, topics, buyer-journey intent, whether it names the own brand, search volume, the own brand's visibility and its change, visibility per AI model, the leading tracked competitor, the brand AI names most, and a status: winning, competitive, losing (a competitor appears, the brand does not), untapped (no tracked brand appears) or no_answers. Also totals per status, per topic and per intent.
+
+Use this tool to see the whole picture or find where to act — phrases like 'which prompts are we losing', 'where are we weakest', 'list our prompts', 'which topics should we work on', 'what does Refora track for us'. Then drill into one prompt with get_prompt_performance or read its answers with get_ai_answers, passing its prompt_text.
+
+Filter with status, model, topic, intent and branded; sort with sort_by. 25 prompts per page (limit up to 100), next_offset for more.
+
+| Parameter | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `workspace_id` | integer (≥ 1) | yes | — | The workspace's numeric id, as returned by list_workspaces. |
+| `status` | `"winning"` \| `"competitive"` \| `"losing"` \| `"untapped"` \| `"no_answers"` | no | — | Optional: only prompts with this status. losing = a tracked competitor appears and the brand does not; competitive = both appear, the competitor more often; winning = the brand appears at least as often as any tracked competitor; untapped = no tracked brand appears. Omit for every prompt. |
+| `sort_by` | `"topic"` \| `"visibility"` \| `"visibility_asc"` \| `"competitor_lead"` \| `"search_volume"` | no | `"topic"` | Order of the list. topic (default) groups by topic; visibility puts the brand's best prompts first, visibility_asc its weakest; competitor_lead puts the largest lead of a tracked competitor first; search_volume the most-searched first. |
+| `days` | integer (1–365) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 365. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
+| `start_date` | string | no | — | Optional explicit start of the window, as an ISO date (YYYY-MM-DD). A full ISO datetime is accepted and its date is used. Overrides days. |
+| `end_date` | string | no | — | Optional end of the window, as an ISO date (YYYY-MM-DD). Default today. Cannot be in the future. |
+| `model` | `"openai"` \| `"perplexity"` \| `"gemini"` \| `"anthropic"` \| `"mistral"` \| `"google-aio"`, or a list | no | — | Optional: count only answers from these AI models. One model, or a list such as ["openai", "google-aio"]. openai = ChatGPT, anthropic = Claude, mistral = Le Chat, google-aio = Google AI Overviews. Omit for every model. |
+| `topic` | string | no | — | Optional: count only the prompts with this topic — the workspace's own topic labels, as list_prompts and list_workspaces show them (e.g. 'läxhjälp'). Case does not matter. An unknown topic returns the topics that exist. Omit for every prompt. |
+| `intent` | `"PROBLEM_AWARENESS"` \| `"SOLUTION_COMPARISON"` \| `"COMPETITOR_COMPARISON"` \| `"EVALUATION"` \| `"CATEGORY_DEEP_DIVE"` \| `"HOW_TO"` | no | — | Optional: count only the prompts at this buyer-journey stage: PROBLEM_AWARENESS, SOLUTION_COMPARISON, COMPETITOR_COMPARISON, EVALUATION, CATEGORY_DEEP_DIVE or HOW_TO. Omit for every prompt. |
+| `branded` | `"include"` \| `"exclude"` \| `"only"` | no | `"include"` | Prompts that name the workspace's own brand (e.g. 'is Acme good?') inflate its numbers. 'exclude' leaves them out — the dashboard's 'without brand queries' switch — 'only' keeps just them. Default 'include', everything. |
+| `offset` | integer (≥ 0) | no | `0` | How many prompts to skip: the previous page's next_offset. Default 0. |
+| `limit` | integer (1–100) | no | `25` | Prompts per page. Default 25, max 100. |
+
+**Example question:** “Which of our prompts are we losing to competitors in ChatGPT?”
+
 ### `get_prompt_performance`
 
 **Prompt performance** · read-only
 
-Detailed performance for one prompt (one question Refora asks the AI models on a schedule): visibility over time, per-model visibility and answers, and the URLs cited in its answers.
+Detailed performance for one prompt (one question Refora asks the AI models on a schedule): visibility over time, per-model visibility and answers, every brand its answers name (own, tracked competitor or other), its status against the tracked competitors, and the URLs cited in its answers.
 
-Use this tool when the user asks about a specific prompt — phrases like 'how are we doing on the prompt about X', 'details on this prompt', or as drill-down after seeing prompts from get_competitor_visibility_gap.
+Use this tool when the user asks about a specific prompt — phrases like 'how are we doing on the prompt about X', 'who wins the question about X', 'details on this prompt', or as drill-down after list_prompts or get_competitor_visibility_gap.
 
-Name the prompt by its text: the full text as another Refora tool returned it, or a distinctive part of it. Prompts with the same text are one question and are measured together. If several prompts match, the response lists them so the user can pick.
+Name the prompt by its text: the full text as another Refora tool returned it, or a distinctive part of it. Prompts with the same text are one question and are measured together. If several prompts match, the response lists them so the user can pick. model narrows it to some AI models.
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | integer (≥ 1) | yes | — | The workspace's numeric id, as returned by list_workspaces. |
 | `prompt_text` | string | yes | — | The prompt's text, exactly as another Refora tool returned it, or a distinctive part of it. Matched case-insensitively. |
-| `days` | integer (1–90) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 90. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
+| `days` | integer (1–365) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 365. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
 | `start_date` | string | no | — | Optional explicit start of the window, as an ISO date (YYYY-MM-DD). A full ISO datetime is accepted and its date is used. Overrides days. |
 | `end_date` | string | no | — | Optional end of the window, as an ISO date (YYYY-MM-DD). Default today. Cannot be in the future. |
+| `model` | `"openai"` \| `"perplexity"` \| `"gemini"` \| `"anthropic"` \| `"mistral"` \| `"google-aio"`, or a list | no | — | Optional: count only answers from these AI models. One model, or a list such as ["openai", "google-aio"]. openai = ChatGPT, anthropic = Claude, mistral = Le Chat, google-aio = Google AI Overviews. Omit for every model. |
+| `resolution` | `"day"` \| `"week"` \| `"month"` | no | `"week"` | Length of each trend period. Default 'week': prompts run on a schedule, so 'day' leaves empty periods. |
 
 **Example question:** “How are we doing on the prompt about enterprise CRM?”
 
@@ -286,11 +348,11 @@ Name the prompt by its text: the full text as another Refora tool returned it, o
 
 **AI answers** · read-only
 
-The answers themselves: what ChatGPT, Perplexity, Gemini, Claude, Mistral and Google AI Overviews said to this workspace's prompts, each with the brands it mentions and the URLs it cites.
+The answers themselves: what ChatGPT, Perplexity, Gemini, Claude, Mistral and Google AI Overviews said to this workspace's prompts, each with the brands it mentions and the URLs it cites. A cited google.com/searchviewer URL is Google's own listing of a business (a Google Business Profile); business_profiles names each one.
 
 Use this tool when the user wants to read or quote what an AI said — phrases like 'what does ChatGPT say about us', 'show me the answers to the prompt about X', 'how do AI models describe our competitor', 'show answers where we are not mentioned' — or to explain a number another Refora tool returned. For numbers (visibility, share of voice, trends, sentiment, sources), use those tools: they count every answer, this one returns a page.
 
-Filter by prompt (its text or a distinctive part of it), model, brand (brand_mentioned=true for answers that mention it, false for answers that don't; without brand_name it is the workspace's own brand) and window. Answers come newest first, 10 per page; when next_offset is set, call again with offset=next_offset. An answer longer than 2,000 characters is cut (truncated: true); to read it whole, call again with its prompt_text, model, its date as start_date and end_date, and full_text=true.
+Filter by prompt (its text or a distinctive part of it), model, brand (brand_mentioned=true for answers that mention it, false for answers that don't; without brand_name it is the workspace's own brand), topic, intent, branded prompts and window. Answers come newest first, 10 per page; when next_offset is set, call again with offset=next_offset. An answer longer than 2,000 characters is cut (truncated: true); to read it whole, call again with its prompt_text, model, its date as start_date and end_date, and full_text=true.
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
@@ -299,12 +361,15 @@ Filter by prompt (its text or a distinctive part of it), model, brand (brand_men
 | `model` | `"openai"` \| `"perplexity"` \| `"gemini"` \| `"anthropic"` \| `"mistral"` \| `"google-aio"` | no | — | Optional: only this AI model's answers. openai = ChatGPT, anthropic = Claude, mistral = Le Chat, google-aio = Google AI Overviews. Omit for every model. |
 | `brand_name` | string | no | — | Optional: a brand to filter on. Alone, it keeps the answers that mention it; with brand_mentioned=false, the ones that don't. Omit it and set brand_mentioned to filter on the workspace's own brand. |
 | `brand_mentioned` | boolean | no | — | Optional: true for only answers that mention the brand, false for only answers that don't. The brand is brand_name, or the workspace's own brand. Omit for answers either way. |
-| `days` | integer (1–90) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 90. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
+| `days` | integer (1–365) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 365. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
 | `start_date` | string | no | — | Optional explicit start of the window, as an ISO date (YYYY-MM-DD). A full ISO datetime is accepted and its date is used. Overrides days. |
 | `end_date` | string | no | — | Optional end of the window, as an ISO date (YYYY-MM-DD). Default today. Cannot be in the future. |
 | `offset` | integer (≥ 0) | no | `0` | How many matching answers to skip. Pass the previous page's next_offset. Default 0. |
 | `limit` | integer (1–25) | no | `10` | Answers per page. Default 10, max 25. A page can hold fewer when its answers are long. |
 | `full_text` | boolean | no | `false` | true to return answers whole (up to 20,000 characters each) instead of cut at 2,000. Narrow the filters first: meant for reading one or a few answers. Default false. |
+| `topic` | string | no | — | Optional: count only the prompts with this topic — the workspace's own topic labels, as list_prompts and list_workspaces show them (e.g. 'läxhjälp'). Case does not matter. An unknown topic returns the topics that exist. Omit for every prompt. |
+| `intent` | `"PROBLEM_AWARENESS"` \| `"SOLUTION_COMPARISON"` \| `"COMPETITOR_COMPARISON"` \| `"EVALUATION"` \| `"CATEGORY_DEEP_DIVE"` \| `"HOW_TO"` | no | — | Optional: count only the prompts at this buyer-journey stage: PROBLEM_AWARENESS, SOLUTION_COMPARISON, COMPETITOR_COMPARISON, EVALUATION, CATEGORY_DEEP_DIVE or HOW_TO. Omit for every prompt. |
+| `branded` | `"include"` \| `"exclude"` \| `"only"` | no | `"include"` | Prompts that name the workspace's own brand (e.g. 'is Acme good?') inflate its numbers. 'exclude' leaves them out — the dashboard's 'without brand queries' switch — 'only' keeps just them. Default 'include', everything. |
 
 **Example question:** “What did Perplexity say when asked for the best CRM?”
 
@@ -316,17 +381,63 @@ How AI models talk about a brand: sentiment scores overall and per model, with e
 
 Use when the user asks how AI talks about their brand — phrases like 'how does AI describe us', 'what's the sentiment', 'is ChatGPT positive or negative about us', or 'how do AI engines talk about [brand]'.
 
-Returns: overall sentiment score (0-100, 50 is neutral), per-model breakdown, and up to 3 examples per label (positive/neutral/negative), each a short excerpt around the mention.
+Returns: overall sentiment score (0-100, 50 is neutral), per-model breakdown, and up to 3 examples per label (positive/neutral/negative), each a short excerpt around the mention. Takes the model, topic, intent and branded filters of every metric tool.
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | integer (≥ 1) | yes | — | The workspace's numeric id, as returned by list_workspaces. |
 | `brand_name` | string | no | — | Optional brand to analyse, e.g. a tracked competitor. Omit for the workspace's own brand. |
-| `days` | integer (1–90) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 90. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
+| `days` | integer (1–365) | no | `30` | How many days back to look, counted back from end_date (default today). Default 30, max 365. Ignored when start_date is given. Prompts are re-run on a schedule, so a window shorter than a week can be empty. |
 | `start_date` | string | no | — | Optional explicit start of the window, as an ISO date (YYYY-MM-DD). A full ISO datetime is accepted and its date is used. Overrides days. |
 | `end_date` | string | no | — | Optional end of the window, as an ISO date (YYYY-MM-DD). Default today. Cannot be in the future. |
+| `model` | `"openai"` \| `"perplexity"` \| `"gemini"` \| `"anthropic"` \| `"mistral"` \| `"google-aio"`, or a list | no | — | Optional: count only answers from these AI models. One model, or a list such as ["openai", "google-aio"]. openai = ChatGPT, anthropic = Claude, mistral = Le Chat, google-aio = Google AI Overviews. Omit for every model. |
+| `topic` | string | no | — | Optional: count only the prompts with this topic — the workspace's own topic labels, as list_prompts and list_workspaces show them (e.g. 'läxhjälp'). Case does not matter. An unknown topic returns the topics that exist. Omit for every prompt. |
+| `intent` | `"PROBLEM_AWARENESS"` \| `"SOLUTION_COMPARISON"` \| `"COMPETITOR_COMPARISON"` \| `"EVALUATION"` \| `"CATEGORY_DEEP_DIVE"` \| `"HOW_TO"` | no | — | Optional: count only the prompts at this buyer-journey stage: PROBLEM_AWARENESS, SOLUTION_COMPARISON, COMPETITOR_COMPARISON, EVALUATION, CATEGORY_DEEP_DIVE or HOW_TO. Omit for every prompt. |
+| `branded` | `"include"` \| `"exclude"` \| `"only"` | no | `"include"` | Prompts that name the workspace's own brand (e.g. 'is Acme good?') inflate its numbers. 'exclude' leaves them out — the dashboard's 'without brand queries' switch — 'only' keeps just them. Default 'include', everything. |
 
 **Example question:** “How does ChatGPT describe our brand: positively or negatively?”
+
+## Actions
+
+### `list_actions`
+
+**Recommended actions** · read-only
+
+Refora's recommended actions for a workspace: what to do to be named in more AI answers, ranked, as the app's Actions page shows them. Each action says what to do (title, summary), where (the page, site or forum thread it is about), on which lever (your site, other sites, community, reviews, video and social, technical), how big the work is, and the evidence in one line: how many AI answers, from which models, it rests on.
+
+Use this tool when the user asks what to do or what to work on — phrases like 'what should we do', 'how do we get mentioned more', 'what are our next steps', 'which actions are open', 'what did we finish'. For one action's full evidence, steps and its content brief or article, follow up with get_action.
+
+rank 1 is the action to do first; only recommended actions are ranked. impact_score (0-100) is the share of the workspace's answers the action's evidence covers times the share of them that miss the brand — not a forecast. section defaults to recommended; 'all' returns every section.
+
+| Parameter | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `workspace_id` | integer (≥ 1) | yes | — | The workspace's numeric id, as returned by list_workspaces. |
+| `section` | `"recommended"` \| `"in_progress"` \| `"measuring"` \| `"done"` \| `"resolved"` \| `"dismissed"` \| `"all"` | no | `"recommended"` | Which part of the list: 'recommended' (to do, ranked; default), 'in_progress', 'measuring' (completed, result being measured), 'done', 'resolved' (closed by Refora: the gap closed or the evidence went away), 'dismissed', or 'all'. |
+| `lever` | `"own_site"` \| `"other_sites"` \| `"community"` \| `"reviews"` \| `"video_social"` \| `"technical"` \| `"other"` | no | — | Only actions on this lever: 'own_site', 'other_sites', 'community', 'reviews', 'video_social', 'technical' or 'other'. Default every lever. |
+| `limit` | integer (1–50) | no | `20` | How many actions to return. Default 20, max 50. |
+
+**Example question:** “What are the three most important things we should do to show up in more AI answers?”
+
+### `get_action`
+
+**Action detail** · read-only
+
+One recommended action in full, as the app's action page shows it: the finding and what to do, the steps and where it stands, and the evidence — the questions, AI models, cited sources and competitors behind it, with short excerpts of the answers. With the content brief (or edit list, outreach brief, reply draft) when one has been made, and on request the article draft.
+
+Use this tool after list_actions, when the user wants to know why an action is recommended, what exactly to do, or to read its brief or article — phrases like 'tell me more about the first one', 'why should we do this', 'show me the brief', 'what does the article say'.
+
+A long brief comes a part at a time: pass brief.remaining_fields back as brief_fields. The article comes a page at a time from article_offset. Content the app would hold back is not returned; withheld says what and why. Generating a brief or marking an action done happens in the Refora app.
+
+| Parameter | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `workspace_id` | integer (≥ 1) | yes | — | The workspace's numeric id, as returned by list_workspaces. |
+| `action_id` | integer (≥ 1) | yes | — | The action's numeric id, as returned by list_actions. |
+| `include_brief` | boolean | no | `true` | Include the stored brief, if any. Default true. |
+| `brief_fields` | list of string | no | — | Only these top-level fields of the brief: pass the previous call's brief.remaining_fields to read the rest. Default the brief from the start. |
+| `include_article` | boolean | no | `false` | Include the stored article draft (markdown), if any. Default false. |
+| `article_offset` | integer (≥ 0) | no | `0` | Character offset into the article: the previous page's article.next_offset. Default 0. |
+
+**Example question:** “Show me the brief for our top recommended action.”
 
 ## Market data
 
@@ -345,6 +456,41 @@ The snapshot is built once, when the account is created; status 'building' means
 | `workspace_id` | integer (≥ 1) | yes | — | The workspace's numeric id, as returned by list_workspaces. |
 
 **Example question:** “Does ChatGPT recommend us, before we have set up our own tracking?”
+
+## SEO and Web add-ons
+
+### `get_seo_rankings`
+
+**Google rankings (SEO add-on)** · read-only
+
+Where the workspace's own site ranks in Google for the keywords it tracks, measured daily by Refora (desktop, organic results, top 20): position, 7-day change, the ranking URL, whether Google showed an AI Overview and whether it cites the site, other places on the page the site appears (image pack, local pack...), the best-placed competitor, search volume and difficulty, plus the overall search visibility.
+
+Use when the user asks about Google rankings, SEO positions or classic search — phrases like 'where do we rank for X', 'which keywords dropped', 'do AI Overviews cite us in Google'. Needs the SEO add-on.
+
+A null position after a check means 'not in the top N' (`not_in_top`), never 'not checked'.
+
+| Parameter | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `workspace_id` | integer (≥ 1) | yes | — | The workspace's numeric id, as returned by list_workspaces. |
+| `tag` | string | no | — | Only keywords with this topic tag. |
+| `limit` | integer (1–200) | no | `50` | Most keywords to return, best positions first. |
+
+**Example question:** “Which of our keywords are on page one in Google?”
+
+### `get_site_audit`
+
+**Site audit (Web add-on)** · read-only
+
+The latest technical audit of the workspace's own website: a 0-100 health score, every issue found (crawling and indexing, on-page, links, speed, and AI search) with how many pages it affects, why it matters and how to fix it, and whether robots.txt lets the AI crawlers (GPTBot, ClaudeBot, PerplexityBot...) in and llms.txt exists.
+
+Use when the user asks what is technically wrong with their site, why AI or Google may not read it, or what to fix first — phrases like 'what does the site audit say', 'which pages are broken', 'are we blocking AI crawlers'. Needs the Web add-on. For any public page without an add-on, use audit_page instead.
+
+| Parameter | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `workspace_id` | integer (≥ 1) | yes | — | The workspace's numeric id, as returned by list_workspaces. |
+| `language` | `"en"` \| `"sv"` | no | `"en"` | Language of the issue texts. |
+
+**Example question:** “What are the most important fixes on our website?”
 
 ## Page audit
 
