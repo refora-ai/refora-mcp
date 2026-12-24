@@ -41,8 +41,10 @@ SECTIONS: list[tuple[str, list[str]]] = [
     ("Visibility", ["get_visibility_score", "get_visibility_trend", "get_share_of_voice"]),
     ("Competitors", ["get_competitor_comparison", "get_competitor_visibility_gap"]),
     ("Citations", ["get_citation_sources", "get_top_cited_urls_for_topic", "get_top_cited_domains"]),
-    ("Prompts and answers", ["get_prompt_performance", "get_ai_answers", "get_sentiment_breakdown"]),
+    ("Prompts and answers", ["list_prompts", "get_prompt_performance", "get_ai_answers", "get_sentiment_breakdown"]),
+    ("Actions", ["list_actions", "get_action"]),
     ("Market data", ["get_market_ai_presence"]),
+    ("SEO and Web add-ons", ["get_seo_rankings", "get_site_audit"]),
     ("Page audit", ["audit_page"]),
 ]
 
@@ -59,10 +61,15 @@ SUMMARIES: dict[str, str] = {
     "get_citation_sources": "The domains and pages AI models cite in answers to your prompts, filterable by model, page type and site owner.",
     "get_top_cited_urls_for_topic": "The most-cited pages for one topic.",
     "get_top_cited_domains": "The most-cited domains across all workspaces in the organization.",
+    "list_prompts": "Every prompt in a workspace with its results in one call, and whether you are winning, competitive or losing on it.",
     "get_prompt_performance": "One prompt in depth: visibility over time, per-model results and cited sources.",
     "get_ai_answers": "The answers themselves, a page at a time, with the brands each mentions and the URLs it cites.",
     "get_sentiment_breakdown": "How AI models describe a brand, with short example excerpts.",
     "get_market_ai_presence": "A market snapshot from an external index of AI answers, for a workspace without its own tracking yet.",
+    "list_actions": "Refora's recommended actions, ranked as on the Actions page, each with the evidence it rests on.",
+    "get_action": "One recommended action in full: finding, steps, evidence, and its content brief or article draft.",
+    "get_seo_rankings": "Where your site ranks in Google for its tracked keywords (SEO add-on).",
+    "get_site_audit": "The latest technical audit of your website, with the issues to fix (Web add-on).",
     "audit_page": "A 0–100 AI-search readiness score for any public web page, with the issues to fix.",
 }
 
@@ -81,10 +88,15 @@ EXAMPLES: dict[str, str] = {
     "get_citation_sources": "Which comparison pages do ChatGPT and Google AI Overviews cite for our prompts?",
     "get_top_cited_urls_for_topic": "What sources does AI cite for our EVALUATION prompts?",
     "get_top_cited_domains": "Which domains are cited most across all our brands?",
+    "list_prompts": "Which of our prompts are we losing to competitors in ChatGPT?",
     "get_prompt_performance": "How are we doing on the prompt about enterprise CRM?",
     "get_ai_answers": "What did Perplexity say when asked for the best CRM?",
     "get_sentiment_breakdown": "How does ChatGPT describe our brand: positively or negatively?",
     "get_market_ai_presence": "Does ChatGPT recommend us, before we have set up our own tracking?",
+    "list_actions": "What are the three most important things we should do to show up in more AI answers?",
+    "get_action": "Show me the brief for our top recommended action.",
+    "get_seo_rankings": "Which of our keywords are on page one in Google?",
+    "get_site_audit": "What are the most important fixes on our website?",
     "audit_page": "Is example.com ready for AI search?",
 }
 

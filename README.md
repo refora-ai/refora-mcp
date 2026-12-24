@@ -16,7 +16,7 @@ This repository holds everything you need to use the hosted server: setup for ea
 
 ## What Refora is
 
-Refora measures how often AI assistants mention a brand when buyers ask about its category. For each brand, Refora asks a fixed set of questions (prompts) to ChatGPT, Perplexity, Gemini, Claude, Mistral and Google AI Overviews on a schedule, and records which brands each answer mentions and which sources it cites. The result is a measurable view of AI search: visibility, share of voice, competitors, cited sources and sentiment, per AI model and over time.
+Refora measures how often AI assistants mention a brand when buyers ask about its category. For each brand, Refora asks a fixed set of questions (prompts) to ChatGPT, Perplexity, Gemini, Claude, Mistral, Google AI Overviews and Google AI Mode on a schedule, and records which brands each answer mentions and which sources it cites. The result is a measurable view of AI search: visibility, share of voice, competitors, cited sources and sentiment, per AI model and over time.
 
 ## What your assistant can do with it
 
@@ -29,7 +29,7 @@ Refora measures how often AI assistants mention a brand when buyers ask about it
 | "How do AI assistants describe us: positive, neutral or negative?" | Sentiment per model, with short excerpts |
 | "Is example.com ready for AI search?" | A 0–100 readiness score for any public page, with the issues to fix |
 
-The server has 15 read-only tools; see the [tool reference](docs/tools.md).
+The server has 20 read-only tools; see the [tool reference](docs/tools.md).
 
 ## Server details
 
